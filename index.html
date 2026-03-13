@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Flappy Bird – Antigravity Edition</title>
+    <meta name="description" content="A Flappy Bird clone with a gravity-flip mechanic. Play locally and chase your best score.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #050816;
+            --bg-mid: #101936;
+            --panel: rgba(6, 11, 29, 0.78);
+            --panel-edge: rgba(96, 235, 225, 0.22);
+            --cyan: #62f3e8;
+            --cyan-strong: #28d7cd;
+            --warm: #ffb85c;
+            --rose: #ff5d73;
+            --text-main: #f7fbff;
+            --text-soft: #aab8d6;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Press Start 2P', monospace;
+            color: var(--text-main);
+        }
+
+        #gameWrapper {
+            position: relative;
+            border-radius: 26px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.28);
+            box-shadow:
+                0 30px 80px rgba(0, 0, 0, 0.45),
+                0 0 0 1px rgba(255, 255, 255, 0.06),
+                0 0 70px rgba(78, 205, 196, 0.14);
+        }
+
+        canvas {
+            display: block;
+            cursor: pointer;
+        }
+
+        #gameWrapper::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 26px;
+            border: 1px solid rgba(98, 243, 232, 0.22);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        #gameWrapper::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 12%),
+                linear-gradient(90deg, rgba(98, 243, 232, 0.08), transparent 18%, transparent 82%, rgba(255, 93, 115, 0.06));
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* ─── Overlay Base ─────────────────────────────────────── */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            background: linear-gradient(180deg, rgba(5, 8, 22, 0.28), rgba(5, 8, 22, 0.82));
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            padding: 18px;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.96);
+        }
+
+        /* ─── Glassmorphism Panels ─────────────────────────────── */
+        .glass-panel {
+            position: relative;
+            background: linear-gradient(180deg, rgba(11, 17, 42, 0.92), rgba(7, 12, 31, 0.88));
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--panel-edge);
+            border-radius: 24px;
+            padding: 28px 24px 24px;
+            width: 85%;
+            max-width: 344px;
+            text-align: center;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.05),
+                0 16px 36px rgba(0, 0, 0, 0.34);
+        }
+
+        .glass-panel::before {
+            content: '';
+            position: absolute;
+            inset: 12px;
+            border-radius: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            pointer-events: none;
+        }
+
+        /* ─── Buttons ──────────────────────────────────────────── */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 15px 16px;
+            margin: 10px 0 0;
+            border: none;
+            border-radius: 14px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--cyan), var(--cyan-strong));
+            color: #05101b;
+            box-shadow: 0 10px 24px rgba(40, 215, 205, 0.28);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #86fff5, #43ddd4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-soft);
+            border: 1px solid rgba(170, 184, 214, 0.24);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.09);
+            color: #dce7ff;
+        }
+
+        /* ─── Menu Overlay ────────────────────────────────────── */
+        .menu-kicker,
+        .go-kicker {
+            color: var(--warm);
+            font-size: 8px;
+            margin-bottom: 14px;
+            letter-spacing: 0.18em;
+            opacity: 0.9;
+        }
+
+        .menu-title {
+            color: var(--cyan);
+            font-size: 22px;
+            margin-bottom: 4px;
+            text-shadow: 0 0 24px rgba(98, 243, 232, 0.38);
+        }
+
+        .menu-subtitle {
+            color: var(--text-soft);
+            font-size: 9px;
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+
+        .hint-box {
+            margin-top: 18px;
+            padding: 12px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            text-align: left;
+        }
+
+        .hint-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            color: var(--text-soft);
+            font-size: 7px;
+        }
+
+        .hint-row + .hint-row {
+            margin-top: 10px;
+        }
+
+        .hint-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 84px;
+            padding: 8px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(98, 243, 232, 0.18);
+            background: rgba(98, 243, 232, 0.08);
+            color: var(--text-main);
+            font-size: 7px;
+        }
+
+        .best-chip {
+            margin: 16px auto 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: 999px;
+            background: rgba(255, 184, 92, 0.12);
+            border: 1px solid rgba(255, 184, 92, 0.2);
+            color: #ffe2b7;
+            font-size: 8px;
+        }
+
+        /* ─── Game Over Overlay ───────────────────────────────── */
+        .go-title {
+            color: var(--rose);
+            font-size: 18px;
+            margin-bottom: 16px;
+            text-shadow: 0 0 20px rgba(255, 93, 115, 0.36);
+        }
+
+        .go-score-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .go-score-block {
+            flex: 1;
+            text-align: center;
+            padding: 14px 10px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .go-score-label {
+            color: var(--text-soft);
+            font-size: 7px;
+            margin-bottom: 6px;
+        }
+
+        .go-score-value {
+            color: #fff;
+            font-size: 22px;
+        }
+
+        .go-best-value {
+            color: var(--cyan);
+            font-size: 16px;
+        }
+
+        .new-best-badge {
+            color: #ffe066;
+            font-size: 8px;
+            margin-bottom: 14px;
+            animation: pulse-glow 1.2s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.6; text-shadow: 0 0 8px rgba(255, 224, 102, 0.3); }
+            50% { opacity: 1; text-shadow: 0 0 16px rgba(255, 224, 102, 0.6); }
+        }
+
+        .go-buttons {
+            margin-top: 12px;
+        }
+
+        .go-summary {
+            color: var(--text-soft);
+            font-size: 7px;
+            line-height: 1.8;
+        }
+
+        .hud-corner {
+            position: absolute;
+            left: 14px;
+            top: 14px;
+            z-index: 4;
+            display: flex;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .hud-pill {
+            padding: 8px 10px;
+            border-radius: 999px;
+            background: rgba(5, 11, 26, 0.62);
+            border: 1px solid rgba(98, 243, 232, 0.16);
+            color: var(--text-main);
+            font-size: 7px;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        .hud-pill span {
+            color: var(--cyan);
+        }
+
+        /* ─── Responsive ──────────────────────────────────────── */
+        @media (max-width: 420px) {
+            #gameWrapper {
+                border-radius: 0;
+                width: 100vw;
+                height: 100vh;
+            }
+
+            canvas {
+                width: 100%;
+                height: 100%;
+            }
+
+            #gameWrapper::after,
+            #gameWrapper::before {
+                border-radius: 0;
+            }
+
+            .glass-panel {
+                width: 92%;
+                padding: 22px 16px 18px;
+            }
+
+            .go-score-section {
+                flex-direction: column;
+            }
+
+            .hud-corner {
+                left: 10px;
+                top: 10px;
+                gap: 6px;
+            }
+
+            .hud-pill {
+                padding: 7px 9px;
+                font-size: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameWrapper">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        <div class="hud-corner" aria-hidden="true">
+            <div class="hud-pill">Flip: <span>Tap / Space</span></div>
+            <div class="hud-pill">Mode: <span>Local</span></div>
+        </div>
+
+        <!-- Menu Overlay -->
+        <div id="menuOverlay" class="overlay">
+            <div class="glass-panel">
+                <div class="menu-kicker">NEON ARCADE FLIGHT TEST</div>
+                <div class="menu-title">FLAPPY</div>
+                <div class="menu-subtitle">ANTIGRAVITY</div>
+                <div class="menu-subtitle">Flip gravity to thread the pipes. One mistake ends the run.</div>
+                <button id="btnStartGame" class="btn btn-primary">▶ Start Game</button>
+                <div class="best-chip">Best Run <span id="menuBestScore">0</span></div>
+                <div class="hint-box">
+                    <div class="hint-row">
+                        <span>Controls</span>
+                        <span class="hint-pill">Space / Tap</span>
+                    </div>
+                    <div class="hint-row">
+                        <span>Rule</span>
+                        <span class="hint-pill">Flip, don't flap</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameOverOverlay" class="overlay hidden">
+            <div class="glass-panel">
+                <div class="go-kicker">RUN COMPLETE</div>
+                <div class="go-title">GAME OVER</div>
+                <div class="go-score-section">
+                    <div class="go-score-block">
+                        <div class="go-score-label">SCORE</div>
+                        <div id="goScore" class="go-score-value">0</div>
+                    </div>
+                    <div class="go-score-block">
+                        <div class="go-score-label">BEST</div>
+                        <div id="goBest" class="go-best-value">0</div>
+                    </div>
+                </div>
+                <div id="goNewBest" class="new-best-badge hidden">★ NEW BEST! ★</div>
+                <div id="goSummary" class="go-summary">Reset. Breathe. Hit the rhythm again.</div>
+                <div class="go-buttons">
+                    <button id="btnPlayAgain" class="btn btn-primary">▶ Play Again</button>
+                    <button id="btnBackToMenu" class="btn btn-secondary">← Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Scripts -->
+    <script src="game.js"></script>
+    <script src="ui-controller.js"></script>
+</body>
+</html>
